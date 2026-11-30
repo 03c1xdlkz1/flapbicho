@@ -2,7 +2,7 @@ name: Build Windows release
 
 on:
   release:
-    types: [published]
+    types: [published, edited]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -30,7 +30,7 @@ jobs:
         run: npm ci
 
       - name: Build Windows executables
-        run: npm run build:win
+        run: npx electron-builder --win --publish never
 
       - name: Attach executables to GitHub release
         env:
