@@ -1,0 +1,42 @@
+{
+  "name": "flappy-meme",
+  "version": "1.0.0",
+  "description": "Flappy Meme desktop game",
+  "author": "03c1xdlkz1",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.0.12"
+  },
+  "overrides": {
+    "minimatch": "^11.0.1"
+  },
+  "build": {
+    "appId": "com.flapbicho.flappymeme",
+    "productName": "Flappy Meme",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "icon.svg",
+      "main.cjs"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false
+    }
+  }
+}

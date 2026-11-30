@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171923">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Flappy Meme">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <title>Flappy Meme</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      background: #171923;
+      color: #fff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      text-align: center;
+      background: radial-gradient(circle at top, #30364b, #171923 68%);
+    }
+
+    main { width: min(100%, 440px); }
+
+    h1 {
+      margin: 0 0 8px;
+      color: #ffe66d;
+      font-size: clamp(2rem, 9vw, 3rem);
+      text-shadow: 3px 4px #d85d5d;
+    }
+
+    p { margin: 0 0 14px; color: #d7d9e3; }
+
+    .game {
+      position: relative;
+      overflow: hidden;
+      border: 4px solid #fff;
+      border-radius: 18px;
+      box-shadow: 0 16px 50px #0008;
+      touch-action: manipulation;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #81d8ed;
+      cursor: pointer;
+    }
+
+    .score {
+      position: absolute;
+      top: 12px;
+      left: 0;
+      right: 0;
+      color: white;
+      font-size: 2rem;
+      font-weight: 900;
+      text-shadow: 2px 3px #253047;
+      pointer-events: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      gap: 12px;
+      padding: 20px;
+      background: #111827d9;
+    }
+
+    .overlay[hidden] { display: none; }
+
+    .overlay h2 { margin: 0; font-size: 1.8rem; }
+    .overlay p { margin: 0; }
+
+    .overlay img {
+      display: block;
+      width: min(100%, 270px);
+      max-height: 220px;
+      margin: auto;
+      border-radius: 12px;
+      object-fit: contain;
+      background: #fff;
+    }
+
+    button {
+      justify-self: center;
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 22px;
+      color: #171923;
+      background: #ffe66d;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button:hover { background: #fff19e; }
+    .hint { margin-top: 12px; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Flappy Meme</h1>
+    <p>Bay càng xa, meme càng căng. Chạm hoặc nhấn Space để vỗ cánh!</p>
+    <section class="game" aria-label="Trò chơi Flappy Meme">
+      <canvas id="game" width="400" height="600" aria-label="Màn chơi"></canvas>
+      <div class="score" id="score">0</div>
+      <div class="overlay" id="overlay">
+        <h2 id="result-title">Sẵn sàng chưa?</h2>
+        <p id="result-message">Vượt qua 50 ống để chiến thắng!</p>
+        <img id="result-gif" alt="" hidden>
+        <button id="start-button" type="button">Chơi ngay</button>
+      </div>
+    </section>
+    <p class="hint">Điểm 1–10: meme số 1 · 11–49: meme số 2 · Đạt 50: chiến thắng!</p>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.querySelector("#game");
+      const context = canvas.getContext("2d");
+      const scoreDisplay = document.querySelector("#score");
+      const overlay = document.querySelector("#overlay");
+      const title = document.querySelector("#result-title");
+      const message = document.querySelector("#result-message");
+      const resultGif = document.querySelector("#result-gif");
+      const startButton = document.querySelector("#start-button");
+
+      const images = {
+        low: "https://media1.tenor.com/m/9v8xbuFdDGkAAAAC/stan-twitter-reaction-meme.gif",
+        high: "https://media1.tenor.com/m/Ty7UCE0vO4EAAAAC/dog-meme-white-dog.gif",
+        win: "https://media.tenor.com/GZskxWx-48UAAAAi/cat-cat-meme.gif"
+      };
+      const bird = { x: 90, y: 280, velocity: 0, radius: 15 };
+      const pipeWidth = 64;
+      const pipeGap = 168;
+      const groundHeight = 52;
+      let pipes = [];
+      let score = 0;
+      let state = "ready";
+      let lastTime = 0;
+      let groundOffset = 0;
+
+      function reset() {
+        bird.y = 280;
+        bird.velocity = 0;
+        pipes = [];
+        score = 0;
+        scoreDisplay.textContent = score;
+        state = "playing";
+        overlay.hidden = true;
+        addPipe(canvas.width + 30);
+      }
+
+      function addPipe(x) {
+        const margin = 75;
+        const gapY = margin + Math.random() * (canvas.height - groundHeight - pipeGap - margin * 2);
+        pipes.push({ x, gapY, scored: false });
+      }
+
+      function flap() {
+        if (state === "ready") reset();
+        if (state !== "playing") return;
+        bird.velocity = -390;
+      }
+
+      function endGame(won) {
+        state = won ? "won" : "over";
+        title.textContent = won ? "BẠN THẮNG RỒI!" : "GAME OVER!";
+        message.textContent = won
+          ? `Đạt ${score} điểm — quá đỉnh!`
+          : `Bạn đạt ${score} điểm. ${score <= 10 ? "Meme mới nhập môn đây rồi…" : "Meme này dành cho cao thủ hụt hơi…"}`;
+        resultGif.src = won ? images.win : score <= 10 ? images.low : images.high;
+        resultGif.alt = won ? "Meme mèo chiến thắng" : "Meme khi thua cuộc";
+        resultGif.hidden = false;
+        startButton.textContent = "Chơi lại";
+        overlay.hidden = false;
+      }
+
+      function drawBackground() {
+        context.fillStyle = "#81d8ed";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = "#ffffff80";
+        for (const [x, y, radius] of [[70, 105, 25], [250, 170, 18], [340, 90, 22]]) {
+          context.beginPath();
+          context.arc(x, y, radius, 0, Math.PI * 2);
+          context.arc(x + radius, y + 7, radius * .75, 0, Math.PI * 2);
+          context.arc(x - radius, y + 9, radius * .65, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
+
+      function drawPipes() {
+        for (const pipe of pipes) {
+          const bottomY = pipe.gapY + pipeGap;
+          context.fillStyle = "#42b85a";
+          context.fillRect(pipe.x, 0, pipeWidth, pipe.gapY);
+          context.fillRect(pipe.x, bottomY, pipeWidth, canvas.height - groundHeight - bottomY);
+          context.fillStyle = "#2d9145";
+          context.fillRect(pipe.x - 5, pipe.gapY - 18, pipeWidth + 10, 18);
+          context.fillRect(pipe.x - 5, bottomY, pipeWidth + 10, 18);
+          context.fillStyle = "#ffffff35";
+          context.fillRect(pipe.x + 10, 0, 8, pipe.gapY - 18);
+          context.fillRect(pipe.x + 10, bottomY + 18, 8, canvas.height - groundHeight - bottomY - 18);
+        }
+      }
+
+      function drawBird() {
+        context.save();
+        context.translate(bird.x, bird.y);
+        context.rotate(Math.min(Math.PI / 4, bird.velocity / 700));
+        context.fillStyle = "#ffe66d";
+        context.beginPath();
+        context.ellipse(0, 0, bird.radius + 3, bird.radius, 0, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = "#f4a261";
+        context.beginPath();
+        context.moveTo(12, -2);
+        context.lineTo(26, 3);
+        context.lineTo(12, 8);
+        context.fill();
+        context.fillStyle = "#fff";
+        context.beginPath();
+        context.arc(7, -7, 5, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = "#222";
+        context.beginPath();
+        context.arc(9, -7, 2, 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+      }
+
+      function drawGround(delta) {
+        const groundY = canvas.height - groundHeight;
+        context.fillStyle = "#70c45b";
+        context.fillRect(0, groundY, canvas.width, 12);
+        context.fillStyle = "#e7c77a";
+        context.fillRect(0, groundY + 12, canvas.width, groundHeight - 12);
+        context.fillStyle = "#cda85d";
+        groundOffset = (groundOffset + delta * 120) % 28;
+        for (let x = -28 + groundOffset; x < canvas.width; x += 28) {
+          context.fillRect(x, groundY + 22, 14, 5);
+        }
+      }
+
+      function update(delta) {
+        if (state !== "playing") return;
+        bird.velocity += 1150 * delta;
+        bird.y += bird.velocity * delta;
+
+        for (const pipe of pipes) {
+          pipe.x -= 155 * delta;
+          if (!pipe.scored && pipe.x + pipeWidth < bird.x) {
+            pipe.scored = true;
+            score += 1;
+            scoreDisplay.textContent = score;
+            if (score >= 50) {
+              endGame(true);
+              return;
+            }
+          }
+
+          const overlapsX = bird.x + bird.radius > pipe.x && bird.x - bird.radius < pipe.x + pipeWidth;
+          if (overlapsX && (bird.y - bird.radius < pipe.gapY || bird.y + bird.radius > pipe.gapY + pipeGap)) {
+            endGame(false);
+            return;
+          }
+        }
+        pipes = pipes.filter(pipe => pipe.x + pipeWidth > -10);
+        if (pipes.length === 0 || pipes[pipes.length - 1].x < canvas.width - 210) {
+          addPipe(canvas.width + 20);
+        }
+        if (bird.y - bird.radius < 0 || bird.y + bird.radius > canvas.height - groundHeight) {
+          endGame(false);
+        }
+      }
+
+      function frame(time) {
+        const delta = Math.min((time - lastTime) / 1000 || 0, 0.035);
+        lastTime = time;
+        update(delta);
+        drawBackground();
+        drawPipes();
+        drawGround(delta);
+        drawBird();
+        requestAnimationFrame(frame);
+      }
+
+      canvas.addEventListener("pointerdown", flap);
+      startButton.addEventListener("click", event => {
+        event.stopPropagation();
+        reset();
+      });
+      document.addEventListener("keydown", event => {
+        if (event.code === "Space" || event.code === "ArrowUp") {
+          event.preventDefault();
+          flap();
+        }
+      });
+      if ("serviceWorker" in navigator && ["https:", "http:"].includes(window.location.protocol)) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(error => {
+            console.error("Không thể bật chế độ chơi offline:", error);
+          });
+        });
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
